@@ -17,7 +17,7 @@ Send a task to the **{{role}}** agent.
 ## Execute
 
 ```bash
-~/.claude/orc-agent/scripts/send-task.sh "{{role}}" "{{task}}" "Sent from this agent"
+/Users/johnespinosa/.claude/orc-agent/scripts/send-task.sh "{{role}}" "{{task}}" "Sent from this agent"
 ```
 
 ## Confirm to User

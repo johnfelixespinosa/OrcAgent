@@ -14,7 +14,7 @@ Register this Claude Code instance as an OrcAgent worker with role **{{role}}**.
 ## Execute Registration
 
 ```bash
-~/.claude/orc-agent/scripts/register.sh "{{role}}"
+/Users/johnespinosa/.claude/orc-agent/scripts/register.sh "{{role}}"
 ```
 
 ## Confirm to User

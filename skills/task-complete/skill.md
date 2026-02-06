@@ -14,7 +14,7 @@ Signal that you have completed your current task and are ready for new work.
 ## Execute Completion
 
 ```bash
-~/.claude/orc-agent/scripts/task-complete.sh
+/Users/johnespinosa/.claude/orc-agent/scripts/task-complete.sh
 ```
 
 ## Confirm to User
