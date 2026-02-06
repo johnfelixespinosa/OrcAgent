@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: orc-agent-redis
+    restart: unless-stopped
+    ports:
+      # SECURITY: Bind to localhost only - not exposed to network
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - orc-agent-redis-data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  orc-agent-redis-data:
+    name: orc-agent-redis-data
