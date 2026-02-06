@@ -51,11 +51,16 @@ Add these to `~/.claude/settings.json` (NOT settings.local.json) for prompt-free
     "allow": [
       "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/register.sh *)",
       "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/send-task.sh *)",
+      "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/task-complete.sh)",
       "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/task-complete.sh *)",
       "Bash(redis-cli *)",
       "Bash(osascript *)",
       "Read(//tmp/orc-agent/**)",
-      "Write(//tmp/orc-agent/**)"
+      "Write(//tmp/orc-agent/**)",
+      "Read(//private/tmp/orc-agent/**)",
+      "Write(//private/tmp/orc-agent/**)",
+      "Edit(//tmp/orc-agent/**)",
+      "Edit(//private/tmp/orc-agent/**)"
     ]
   }
 }
