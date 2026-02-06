@@ -43,18 +43,17 @@ docker-compose up -d
 
 ### 2. Configure Global Permissions
 
-Add these to `~/.claude/settings.local.json` for prompt-free operation:
+Add these to `~/.claude/settings.json` (NOT settings.local.json) for prompt-free operation across ALL projects:
 
 ```json
 {
   "permissions": {
     "allow": [
-      "Bash(redis-cli:*)",
-      "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/*:*)",
-      "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/register.sh:*)",
-      "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/send-task.sh:*)",
-      "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/task-complete.sh:*)",
-      "Bash(osascript:*)",
+      "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/register.sh *)",
+      "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/send-task.sh *)",
+      "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/task-complete.sh *)",
+      "Bash(redis-cli *)",
+      "Bash(osascript *)",
       "Read(/tmp/orc-agent/**)",
       "Write(/tmp/orc-agent/**)"
     ]
@@ -62,7 +61,10 @@ Add these to `~/.claude/settings.local.json` for prompt-free operation:
 }
 ```
 
-**Important:** Replace `YOUR_USERNAME` with your actual username. Using `~` won't work - absolute paths are required for global permissions.
+**Important:**
+- Use `~/.claude/settings.json` (global), not `settings.local.json` (project-scoped)
+- Replace `YOUR_USERNAME` with your actual username (e.g., `/Users/john/...`)
+- Use space before `*` for arguments (not `:*` which is deprecated)
 
 ### 3. Symlink Skills
 
