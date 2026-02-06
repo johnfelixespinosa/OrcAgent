@@ -13,17 +13,8 @@ Register this Claude Code instance as an OrcAgent worker with role **{{role}}**.
 
 ## Execute Registration
 
-Run this single command to register the agent:
-
 ```bash
-# Register agent in one command
-redis-cli -h 127.0.0.1 HSET agent:states "{{role}}" "idle" > /dev/null && \
-redis-cli -h 127.0.0.1 HSET "agent:{{role}}" sessionId "$ITERM_SESSION_ID" cwd "$(pwd)" registeredAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /dev/null && \
-echo "REGISTRATION_SUCCESS" && \
-echo "ROLE={{role}}" && \
-echo "SESSION=$ITERM_SESSION_ID" && \
-echo "CWD=$(pwd)" && \
-echo "STATE=idle"
+~/.claude/orc-agent/scripts/register.sh "{{role}}"
 ```
 
 ## Confirm to User
