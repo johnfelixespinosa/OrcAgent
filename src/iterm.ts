@@ -53,7 +53,7 @@ export function injectText(sessionId: string, text: string): boolean {
       .replace(/\\/g, '\\\\')
       .replace(/"/g, '\\"');
 
-    // Find session by iterating through windows, write text (includes Enter at end)
+    // Find session by iterating through windows, write text then send Enter
     const script = `
       tell application "iTerm2"
         activate
@@ -63,7 +63,9 @@ export function injectText(sessionId: string, text: string): boolean {
               if id of s is "${uuid}" then
                 tell s
                   select
-                  write text "${escapedText}"
+                  write text "${escapedText}" without newline
+                  delay 0.2
+                  write text ""
                 end tell
                 return "sent"
               end if
