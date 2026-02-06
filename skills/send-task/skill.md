@@ -75,9 +75,9 @@ echo "Task file created: $TASK_FILE"
 echo "UUID: $TASK_UUID"
 ```
 
-### 3. Send to Queue
+### 3. Send to Queue and Deliver
 
-Push the task reference to the target agent's queue:
+Push the task to the queue AND deliver it directly to the receiving agent:
 
 ```bash
 # Create JSON message
@@ -101,9 +101,36 @@ EOF
 redis-cli -h 127.0.0.1 RPUSH "queue:{{role}}" "$TASK_JSON"
 ```
 
-### 4. Confirm Dispatch
+### 4. Deliver Task to Receiver
 
-After sending, confirm:
+Get the receiver's session ID and inject the task directly:
+
+```bash
+# Get receiver's session ID
+RECEIVER_SESSION=$(redis-cli -h 127.0.0.1 HGET "agent:{{role}}" sessionId)
+
+# Deliver to receiver using Node (reads task file directly)
+cd ~/.claude/orc-agent && node -e "
+import { readFileSync } from 'fs';
+import('./dist/iterm.js').then(({ injectText }) => {
+  const taskContent = readFileSync('$TASK_FILE', 'utf-8');
+  const message = '--- Incoming Task ---\n\n' + taskContent + '\n\n**When complete, run: /task-complete**\n---';
+  const result = injectText('$RECEIVER_SESSION', message);
+  console.log('Delivery:', result ? 'SUCCESS' : 'FAILED');
+  process.exit(result ? 0 : 1);
+});
+"
+
+# Pop the task from queue since we delivered it
+redis-cli -h 127.0.0.1 LPOP "queue:{{role}}" > /dev/null
+
+# Mark receiver as busy
+redis-cli -h 127.0.0.1 HSET agent:states "{{role}}" "busy"
+```
+
+### 5. Confirm Delivery
+
+After sending and delivering, confirm:
 
 ```
 Task dispatched to {{role}}!
