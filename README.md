@@ -54,8 +54,8 @@ Add these to `~/.claude/settings.json` (NOT settings.local.json) for prompt-free
       "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/task-complete.sh *)",
       "Bash(redis-cli *)",
       "Bash(osascript *)",
-      "Read(/tmp/orc-agent/**)",
-      "Write(/tmp/orc-agent/**)"
+      "Read(//tmp/orc-agent/**)",
+      "Write(//tmp/orc-agent/**)"
     ]
   }
 }
