@@ -9,65 +9,41 @@ arguments:
 
 # Task Complete
 
-You are signaling that you have completed the current task and are ready to receive new work.
+Signal that you have completed your current task and are ready for new work.
 
-## What This Does
+## Execute Completion
 
-1. Sets your agent state from BUSY to IDLE in Redis
-2. Optionally logs a completion summary
-3. Allows the orchestration layer to assign your next task
-
-## Steps
-
-### 1. Determine Your Role
-
-First, check which role you are registered as:
+Run this single command to find your role and set state to IDLE:
 
 ```bash
-# Find your registration by session ID
-redis-cli -h 127.0.0.1 KEYS "agent:*" | while read key; do
+# Find role by session ID and set to idle
+ROLE=$(redis-cli -h 127.0.0.1 KEYS "agent:*" | grep -v "agent:states" | while read key; do
   SESSION=$(redis-cli -h 127.0.0.1 HGET "$key" sessionId)
   if [ "$SESSION" = "$ITERM_SESSION_ID" ]; then
-    echo "Your role: ${key#agent:}"
+    echo "${key#agent:}"
+    break
   fi
-done
+done) && \
+redis-cli -h 127.0.0.1 HSET agent:states "$ROLE" "idle" > /dev/null && \
+echo "TASK_COMPLETE" && \
+echo "ROLE=$ROLE" && \
+echo "STATE=idle"
 ```
 
-Or if you know your role, use it directly.
+## Confirm to User
 
-### 2. Set State to IDLE
-
-```bash
-# Replace ROLE with your actual role
-redis-cli -h 127.0.0.1 HSET agent:states "ROLE" "idle"
-```
-
-### 3. Confirm Completion
-
-After setting the state, inform the user:
+After the command succeeds, display this confirmation:
 
 ```
 Task complete!
 
-State: IDLE (ready for new tasks)
+| Field  | Value                |
+|--------|----------------------|
+| Role   | [ROLE from output]   |
+| State  | IDLE                 |
 {{#if summary}}
-Summary: {{summary}}
+| Summary| {{summary}}          |
 {{/if}}
 
-Waiting for next task...
+Ready for next task.
 ```
-
-## Quick One-Liner
-
-If you know your role (e.g., "frontend"):
-
-```bash
-redis-cli -h 127.0.0.1 HSET agent:states "frontend" "idle" && echo "State set to IDLE"
-```
-
-## Notes
-
-- Always run this skill when you finish a task received from another agent
-- The agent wrapper monitors your state to know when to send the next task
-- If you don't run /task-complete, you won't receive new tasks
-- You can optionally provide a summary of what you accomplished
