@@ -27,7 +27,7 @@ export function getSessionId(): string | null {
 }
 
 /**
- * Inject text into an iTerm2 session
+ * Inject text into an iTerm2 session and submit it by pressing Enter
  */
 export function injectText(sessionId: string, text: string): boolean {
   try {
@@ -37,15 +37,37 @@ export function injectText(sessionId: string, text: string): boolean {
       .replace(/"/g, '\\"')
       .replace(/\n/g, '\\n');
 
+    // Find session by iterating through windows, write text without newline,
+    // then use System Events to send Return key
     const script = `
       tell application "iTerm2"
-        tell session id "${sessionId}"
-          write text "${escapedText}"
-        end tell
+        activate
+        repeat with w in windows
+          repeat with t in tabs of w
+            repeat with s in sessions of t
+              if id of s is "${sessionId}" then
+                tell s
+                  select
+                  write text "${escapedText}" without newline
+                end tell
+                delay 0.1
+                tell application "System Events"
+                  key code 36
+                end tell
+                return "sent"
+              end if
+            end repeat
+          end repeat
+        end repeat
+        return "not found"
       end tell
     `;
 
-    execSync(`osascript -e '${script}'`, { stdio: 'pipe' });
+    const result = execSync(`osascript -e '${script}'`, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+    if (result === 'not found') {
+      console.error('[iTerm] Session not found:', sessionId);
+      return false;
+    }
     return true;
   } catch (err) {
     console.error('[iTerm] Failed to inject text:', err);
@@ -60,13 +82,16 @@ export function isSessionValid(sessionId: string): boolean {
   try {
     const script = `
       tell application "iTerm2"
-        try
-          tell session id "${sessionId}"
-            return true
-          end tell
-        on error
-          return false
-        end try
+        repeat with w in windows
+          repeat with t in tabs of w
+            repeat with s in sessions of t
+              if id of s is "${sessionId}" then
+                return true
+              end if
+            end repeat
+          end repeat
+        end repeat
+        return false
       end tell
     `;
     const result = execSync(`osascript -e '${script}'`, { encoding: 'utf-8' }).trim();
@@ -84,13 +109,23 @@ export function focusSession(sessionId: string): boolean {
     const script = `
       tell application "iTerm2"
         activate
-        tell session id "${sessionId}"
-          select
-        end tell
+        repeat with w in windows
+          repeat with t in tabs of w
+            repeat with s in sessions of t
+              if id of s is "${sessionId}" then
+                tell s
+                  select
+                end tell
+                return true
+              end if
+            end repeat
+          end repeat
+        end repeat
+        return false
       end tell
     `;
-    execSync(`osascript -e '${script}'`, { stdio: 'pipe' });
-    return true;
+    const result = execSync(`osascript -e '${script}'`, { encoding: 'utf-8' }).trim();
+    return result === 'true';
   } catch {
     return false;
   }
