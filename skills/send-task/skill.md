@@ -103,22 +103,37 @@ redis-cli -h 127.0.0.1 RPUSH "queue:{{role}}" "$TASK_JSON"
 
 ### 4. Deliver Task to Receiver
 
-Get the receiver's session ID and inject the task directly:
+Get the receiver's session ID and inject a simple message referencing the task file:
 
 ```bash
-# Get receiver's session ID
-RECEIVER_SESSION=$(redis-cli -h 127.0.0.1 HGET "agent:{{role}}" sessionId)
+# Get receiver's session ID (extract UUID from w0t0p0:UUID format)
+RECEIVER_SESSION_RAW=$(redis-cli -h 127.0.0.1 HGET "agent:{{role}}" sessionId)
+RECEIVER_UUID=$(echo "$RECEIVER_SESSION_RAW" | cut -d: -f2)
 
-# Deliver to receiver using Node (reads task file directly)
-cd ~/.claude/orc-agent && node -e "
-import { readFileSync } from 'fs';
-import('./dist/iterm.js').then(({ injectText }) => {
-  const taskContent = readFileSync('$TASK_FILE', 'utf-8');
-  const message = '--- Incoming Task ---\n\n' + taskContent + '\n\n**When complete, run: /task-complete**\n---';
-  const result = injectText('$RECEIVER_SESSION', message);
-  console.log('Delivery:', result ? 'SUCCESS' : 'FAILED');
-  process.exit(result ? 0 : 1);
-});
+# Create a simple message (no special characters that break AppleScript)
+MESSAGE="Read and complete the task at ${TASK_FILE} then run /task-complete"
+
+# Deliver using AppleScript with proper Enter submission
+osascript -e "
+tell application \"iTerm2\"
+  activate
+  repeat with w in windows
+    repeat with t in tabs of w
+      repeat with s in sessions of t
+        if id of s is \"${RECEIVER_UUID}\" then
+          tell s
+            select
+            write text \"${MESSAGE}\" without newline
+            delay 0.2
+            write text \"\"
+          end tell
+          return \"sent\"
+        end if
+      end repeat
+    end repeat
+  end repeat
+  return \"not found\"
+end tell
 "
 
 # Pop the task from queue since we delivered it
