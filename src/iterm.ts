@@ -1,6 +1,18 @@
 import { execSync } from 'child_process';
 
 /**
+ * Extract UUID from session ID (handles both "UUID" and "w0t0p0:UUID" formats)
+ */
+function extractUUID(sessionId: string): string {
+  // If it contains a colon, extract the part after it
+  const colonIndex = sessionId.indexOf(':');
+  if (colonIndex !== -1) {
+    return sessionId.substring(colonIndex + 1);
+  }
+  return sessionId;
+}
+
+/**
  * Get the current iTerm2 session ID from environment or AppleScript
  */
 export function getSessionId(): string | null {
@@ -31,6 +43,9 @@ export function getSessionId(): string | null {
  */
 export function injectText(sessionId: string, text: string): boolean {
   try {
+    // Extract UUID from session ID (handles w0t0p0:UUID format)
+    const uuid = extractUUID(sessionId);
+
     // Escape the text for AppleScript
     const escapedText = text
       .replace(/\\/g, '\\\\')
@@ -45,7 +60,7 @@ export function injectText(sessionId: string, text: string): boolean {
         repeat with w in windows
           repeat with t in tabs of w
             repeat with s in sessions of t
-              if id of s is "${sessionId}" then
+              if id of s is "${uuid}" then
                 tell s
                   select
                   write text "${escapedText}" without newline
@@ -80,12 +95,13 @@ export function injectText(sessionId: string, text: string): boolean {
  */
 export function isSessionValid(sessionId: string): boolean {
   try {
+    const uuid = extractUUID(sessionId);
     const script = `
       tell application "iTerm2"
         repeat with w in windows
           repeat with t in tabs of w
             repeat with s in sessions of t
-              if id of s is "${sessionId}" then
+              if id of s is "${uuid}" then
                 return true
               end if
             end repeat
@@ -106,13 +122,14 @@ export function isSessionValid(sessionId: string): boolean {
  */
 export function focusSession(sessionId: string): boolean {
   try {
+    const uuid = extractUUID(sessionId);
     const script = `
       tell application "iTerm2"
         activate
         repeat with w in windows
           repeat with t in tabs of w
             repeat with s in sessions of t
-              if id of s is "${sessionId}" then
+              if id of s is "${uuid}" then
                 tell s
                   select
                 end tell
