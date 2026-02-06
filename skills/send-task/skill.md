@@ -30,7 +30,7 @@ If no agents are registered, tell the user: "No agents are currently registered.
 
 If no role was provided, use AskUserQuestion with the registered agents as options.
 
-**Valid roles:** `main`, `feature`, `frontend`, `backend`, `test`, `research`
+**Valid roles:** `main`, `feature`, `frontend`, `backend`, `test`, `research`, `reviewer`
 
 Only show roles that are currently registered in Redis.
 

@@ -26,14 +26,15 @@ If no role was provided, use AskUserQuestion to let the user choose:
       {"label": "frontend", "description": "UI/UX work, components, styling"},
       {"label": "backend", "description": "API, database, server-side logic"},
       {"label": "test", "description": "Writes and runs tests"},
-      {"label": "research", "description": "Explores codebases, gathers information"}
+      {"label": "research", "description": "Explores codebases, gathers information"},
+      {"label": "reviewer", "description": "Reviews code for quality, bugs, and best practices"}
     ],
     "multiSelect": false
   }]
 }
 ```
 
-**Valid roles:** `main`, `feature`, `frontend`, `backend`, `test`, `research`
+**Valid roles:** `main`, `feature`, `frontend`, `backend`, `test`, `research`, `reviewer`
 
 If the user provided a role argument, validate it matches one of the valid roles above. If not, ask them to choose from the list.
 
