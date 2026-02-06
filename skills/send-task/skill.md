@@ -3,7 +3,7 @@ name: send-task
 description: Send a task to another OrcAgent instance
 arguments:
   - name: role
-    description: The target agent role
+    description: The target agent role (optional - will auto-route or prompt)
     required: false
   - name: task
     description: Brief description of the task
@@ -14,29 +14,41 @@ arguments:
 
 Send a task to another registered agent.
 
-## Step 1: Check Available Agents
+## Step 1: Get Task Description
 
-First, check which agents are currently registered:
+If no task was provided, ask the user what they need done.
+
+## Step 2: Check Available Agents
 
 ```bash
 redis-cli -h 127.0.0.1 HGETALL agent:states
 ```
 
-This returns pairs of `role` and `state` (idle/busy). Only show agents that are registered.
+This returns pairs of `role` and `state` (idle/busy).
 
-If no agents are registered, tell the user: "No agents are currently registered. Start another Claude session and run /register-agent first."
+If no agents are registered (or only "main"), tell the user: "No worker agents registered. Start another Claude session and run /register-agent first."
 
-## Step 2: Select Target Agent
+## Step 3: Route the Task
 
-If no role was provided, use AskUserQuestion with the registered agents as options.
+If a role was explicitly provided, use that role.
 
-**Valid roles:** `main`, `feature`, `frontend`, `backend`, `test`, `research`, `reviewer`
+Otherwise, **intelligently route based on the task description:**
 
-Only show roles that are currently registered in Redis.
+| Task contains... | Route to |
+|------------------|----------|
+| test, spec, coverage, assert, TDD | `test` |
+| UI, CSS, component, frontend, styling, Tailwind, React, view | `frontend` |
+| API, database, backend, model, migration, controller, endpoint | `backend` |
+| research, find, explore, investigate, search, analyze codebase | `research` |
+| review, audit, check code, code quality, PR review | `reviewer` |
+| implement, build, feature, add functionality | `feature` |
 
-## Step 3: Get Task Description
+**Routing rules:**
+1. If the task clearly matches ONE registered agent → auto-route to that agent
+2. If multiple agents could handle it → prompt user to choose from the matching registered agents
+3. If no clear match → prompt user to choose from all registered agents
 
-If no task was provided, use AskUserQuestion to ask what task to send.
+Use AskUserQuestion when prompting, showing only agents that are actually registered.
 
 ## Step 4: Execute
 
