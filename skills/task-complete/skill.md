@@ -13,21 +13,8 @@ Signal that you have completed your current task and are ready for new work.
 
 ## Execute Completion
 
-Run this single command to find your role and set state to IDLE:
-
 ```bash
-# Find role by session ID and set to idle
-ROLE=$(redis-cli -h 127.0.0.1 KEYS "agent:*" | grep -v "agent:states" | while read key; do
-  SESSION=$(redis-cli -h 127.0.0.1 HGET "$key" sessionId)
-  if [ "$SESSION" = "$ITERM_SESSION_ID" ]; then
-    echo "${key#agent:}"
-    break
-  fi
-done) && \
-redis-cli -h 127.0.0.1 HSET agent:states "$ROLE" "idle" > /dev/null && \
-echo "TASK_COMPLETE" && \
-echo "ROLE=$ROLE" && \
-echo "STATE=idle"
+~/.claude/orc-agent/scripts/task-complete.sh
 ```
 
 ## Confirm to User
