@@ -46,14 +46,14 @@ export function injectText(sessionId: string, text: string): boolean {
     // Extract UUID from session ID (handles w0t0p0:UUID format)
     const uuid = extractUUID(sessionId);
 
-    // Escape the text for AppleScript
-    const escapedText = text
+    // Escape the text for AppleScript - keep newlines as literal \n for single-line submission
+    // For multiline content, replace newlines with spaces to keep it as one submission
+    const singleLineText = text.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim();
+    const escapedText = singleLineText
       .replace(/\\/g, '\\\\')
-      .replace(/"/g, '\\"')
-      .replace(/\n/g, '\\n');
+      .replace(/"/g, '\\"');
 
-    // Find session by iterating through windows, write text without newline,
-    // then use System Events to send Return key
+    // Find session by iterating through windows, write text (includes Enter at end)
     const script = `
       tell application "iTerm2"
         activate
@@ -63,11 +63,7 @@ export function injectText(sessionId: string, text: string): boolean {
               if id of s is "${uuid}" then
                 tell s
                   select
-                  write text "${escapedText}" without newline
-                end tell
-                delay 0.1
-                tell application "System Events"
-                  key code 36
+                  write text "${escapedText}"
                 end tell
                 return "sent"
               end if
