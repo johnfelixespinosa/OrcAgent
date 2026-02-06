@@ -41,35 +41,23 @@ cd ~/.claude/orc-agent
 docker-compose up -d
 ```
 
-### 2. Configure Global Permissions
+### 2. Configure Global Settings
 
-Add these to `~/.claude/settings.json` (NOT settings.local.json) for prompt-free operation across ALL projects:
+Merge `settings-template.json` into your `~/.claude/settings.json`:
 
-```json
-{
-  "permissions": {
-    "allow": [
-      "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/register.sh *)",
-      "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/send-task.sh *)",
-      "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/task-complete.sh)",
-      "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/task-complete.sh *)",
-      "Bash(redis-cli *)",
-      "Bash(osascript *)",
-      "Read(//tmp/orc-agent/**)",
-      "Write(//tmp/orc-agent/**)",
-      "Read(//private/tmp/orc-agent/**)",
-      "Write(//private/tmp/orc-agent/**)",
-      "Edit(//tmp/orc-agent/**)",
-      "Edit(//private/tmp/orc-agent/**)"
-    ]
-  }
-}
+```bash
+# View the template
+cat ~/.claude/orc-agent/settings-template.json
+
+# Edit your settings (merge the permissions and hooks sections)
+code ~/.claude/settings.json
 ```
 
-**Important:**
-- Use `~/.claude/settings.json` (global), not `settings.local.json` (project-scoped)
-- Replace `YOUR_USERNAME` with your actual username (e.g., `/Users/john/...`)
-- Use space before `*` for arguments (not `:*` which is deprecated)
+The template includes:
+- **Permissions**: Auto-allow all tools except destructive operations (`rm -rf`, `git push --force`, etc.)
+- **SessionEnd hook**: Auto-deregisters agents when Claude sessions exit
+
+**Important:** Update the path in the SessionEnd hook to use your actual username.
 
 ### 3. Symlink Skills
 
