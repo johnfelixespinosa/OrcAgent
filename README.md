@@ -6,55 +6,87 @@ Multi-instance Claude Code orchestration system. Coordinate multiple Claude Code
 
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│ iTerm2 Tab      │    │ iTerm2 Tab      │    │ iTerm2 Tab      │
+│ iTerm2 Window   │    │ iTerm2 Window   │    │ iTerm2 Window   │
 │ Claude Code     │    │ Claude Code     │    │ Claude Code     │
-│ role: "feature" │    │ role: "frontend"│    │ role: "test"    │
+│ role: "main"    │    │ role: "research"│    │ role: "test"    │
 └────────┬────────┘    └────────┬────────┘    └────────┬────────┘
          │                      │                      │
          └──────────────────────┼──────────────────────┘
                                 │
+                    AppleScript injection
+                                │
                                 ▼
          ┌─────────────────────────────────────────────┐
          │              Redis (Docker)                  │
-         │  • Agent Registry (HASH)                    │
-         │  • Task Queues (LIST per role)              │
+         │  • Agent Registry (HASH agent:states)       │
+         │  • Session Metadata (HASH agent:<role>)     │
+         │  • Task Queues (LIST queue:<role>)          │
          │  • Bound to 127.0.0.1 only                  │
          └─────────────────────────────────────────────┘
                                 │
                                 ▼
          ┌─────────────────────────────────────────────┐
          │           /tmp/orc-agent/                   │
-         │  • Task payloads stored as files            │
-         │  • Human-debuggable markdown                │
+         │  • Task payloads stored as markdown files   │
+         │  • Human-debuggable, cat-able               │
          └─────────────────────────────────────────────┘
 ```
 
 ## Quick Start
 
-### Installation
+### 1. Start Redis
 
 ```bash
 cd ~/.claude/orc-agent
-./scripts/install.sh
+docker-compose up -d
 ```
 
-### Usage
+### 2. Configure Global Permissions
 
-1. **Open iTerm2 tabs** for each agent you want to run
+Add these to `~/.claude/settings.local.json` for prompt-free operation:
 
-2. **Register each agent** with a role:
+```json
+{
+  "permissions": {
+    "allow": [
+      "Bash(redis-cli:*)",
+      "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/*:*)",
+      "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/register.sh:*)",
+      "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/send-task.sh:*)",
+      "Bash(/Users/YOUR_USERNAME/.claude/orc-agent/scripts/task-complete.sh:*)",
+      "Bash(osascript:*)",
+      "Read(/tmp/orc-agent/**)",
+      "Write(/tmp/orc-agent/**)"
+    ]
+  }
+}
+```
+
+**Important:** Replace `YOUR_USERNAME` with your actual username. Using `~` won't work - absolute paths are required for global permissions.
+
+### 3. Symlink Skills
+
+```bash
+ln -s ~/.claude/orc-agent/skills/* ~/.claude/skills/
+```
+
+### 4. Usage
+
+1. **Open iTerm2 windows** (not tabs) for each agent
+
+2. **Start Claude Code** in each window and register:
    ```
-   /register-agent feature
-   /register-agent frontend
+   /register-agent main
+   /register-agent research
    /register-agent test
    ```
 
 3. **Send tasks between agents**:
    ```
-   /send-task frontend "Write tests for the UserCard component"
+   /send-task research "Find all API endpoints in the codebase"
    ```
 
-4. **Complete tasks** when done:
+4. **Agents complete tasks** and signal when done:
    ```
    /task-complete
    ```
@@ -62,61 +94,57 @@ cd ~/.claude/orc-agent
 ## Skills
 
 ### `/register-agent <role>`
-Register the current Claude Code session as an agent with a specific role.
+Register the current Claude Code session as an agent with a specific role. Stores the iTerm2 session ID for message delivery.
 
-**Example roles:** `feature`, `frontend`, `backend`, `test`, `docs`, `review`
+**Example roles:** `main`, `research`, `frontend`, `backend`, `test`, `reviewer`
 
 ### `/send-task <role> "<task>"`
-Send a task to another agent. You'll be prompted to provide:
-- Session context (what you've been working on)
-- Relevant code snippets
-- Related files
-
-Git context (branch, worktree, commits) is captured automatically.
+Send a task to another registered agent. The task is:
+1. Written to `/tmp/orc-agent/<uuid>.md`
+2. Queued in Redis
+3. Delivered to the target agent's iTerm2 session via AppleScript
+4. Automatically submitted (Enter key sent)
 
 ### `/task-complete`
-Signal that you've finished the current task. Sets your agent state to IDLE so you can receive new tasks.
+Signal that you've finished the current task. Sets your agent state back to IDLE.
 
-## CLI Commands
+## How It Works
+
+1. **Registration** stores the agent's iTerm2 session ID and working directory in Redis
+2. **Send task** writes a task file and uses AppleScript to inject the message into the target agent's terminal
+3. **The receiving agent** reads the task file and works autonomously
+4. **Task complete** updates Redis state so the orchestrating agent knows work is done
+
+## Debugging
 
 ```bash
-orcctl list          # List registered agents and their states
-orcctl status        # Show system health and queue depths
-orcctl send <role> <message>  # Send a task manually
-orcctl logs          # View wrapper logs
-orcctl clean         # Remove old task files
+# Check registered agents
+redis-cli -h 127.0.0.1 HGETALL agent:states
+
+# Check agent metadata
+redis-cli -h 127.0.0.1 HGETALL agent:research
+
+# View pending tasks
+ls /tmp/orc-agent/
+
+# View a task file
+cat /tmp/orc-agent/<uuid>.md
 ```
 
-## Task Payload Format
+## Task File Format
 
-Tasks are stored as markdown files in `/tmp/orc-agent/`:
+Tasks are stored as markdown files in `/tmp/orc-agent/<uuid>.md`:
 
 ```markdown
 # Task: Write tests for UserCard
-From: feature-agent
+From: sender
 Timestamp: 2024-02-05T12:00:00Z
 
-## Git Context
-- **Branch:** feature/user-card
-- **Worktree:** /path/to/project
-- **Recent Commits:**
-  - abc1234: Add UserCard component
+## Context
+Sent from this agent
 
-## Session Context
-Built UserCard component with avatar and status badge support.
-
-## Code Snippets
-
-### app/components/UserCard.tsx
-\`\`\`tsx
-export function UserCard({ user }) {
-  return <div>...</div>;
-}
-\`\`\`
-
-## Related Files
-- app/components/UserCard.tsx
-- app/types/user.ts
+## Task Details
+Write tests for UserCard
 ```
 
 ## Configuration
@@ -124,43 +152,56 @@ export function UserCard({ user }) {
 ### Redis
 Redis runs in Docker, bound to `127.0.0.1:6379` only (not network accessible).
 
-Start/stop Redis:
 ```bash
 cd ~/.claude/orc-agent
 docker-compose up -d   # Start
 docker-compose down    # Stop
+redis-cli -h 127.0.0.1 ping  # Test connection
 ```
-
-### Logs
-Logs are stored in `~/.claude/orc-agent/logs/`
 
 ## Troubleshooting
 
 **Redis not connecting:**
 ```bash
+cd ~/.claude/orc-agent
 docker-compose up -d
-redis-cli -h 127.0.0.1 ping
+redis-cli -h 127.0.0.1 ping  # Should return PONG
 ```
 
 **Agent not receiving tasks:**
-1. Check registration: `orcctl list`
-2. Check queue: `orcctl status`
-3. Verify iTerm2 session is valid
+1. Check registration: `redis-cli -h 127.0.0.1 HGETALL agent:states`
+2. Verify the target agent's session ID is valid
+3. Make sure the receiving agent's iTerm2 window is open
+
+**Permission prompts appearing:**
+- Ensure `~/.claude/settings.local.json` has the correct permissions (see Setup above)
+- Use absolute paths, not `~` - e.g., `/Users/john/.claude/orc-agent/scripts/`
+- Restart Claude Code sessions after changing permissions
+
+**AppleScript not injecting messages:**
+- Make sure you're using iTerm2 (not Terminal.app or other terminals)
+- Grant iTerm2 accessibility permissions in System Preferences
+- Use separate iTerm2 windows, not tabs (for clearer session targeting)
 
 **Task file not found:**
-Check `/tmp/orc-agent/` exists and has correct permissions.
+```bash
+mkdir -p /tmp/orc-agent
+ls /tmp/orc-agent/
+```
 
 ## Security
 
 - Redis is bound to `127.0.0.1` only - not accessible from network
 - Task files are stored locally in `/tmp/orc-agent/`
 - No data leaves your machine
+- AppleScript only targets local iTerm2 sessions
 
-## Uninstall
+## Requirements
 
-```bash
-./scripts/uninstall.sh
-```
+- macOS (for iTerm2 + AppleScript)
+- iTerm2
+- Docker (for Redis)
+- Claude Code CLI
 
 ## License
 
